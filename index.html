@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alquiler de Bicicletas y Scooters Eléctricos</title>
+</head>
+
+<body>
+
+  <section id="body">
+    <h2>Módulo de Movilidad Urbana</h2>
+    <button id="body_btNuevoPrestamo">Nuevo préstamo</button>
+    <hr>
+
+    <div id="body_salidaPrestamos"></div>
+    <br>
+    <div>Monto total cobrado: $<span id="body_lblMontoTotal">0</span></div>
+    <div>Promedio de uso: <span id="body_lblPromedioMinutos">0</span> minutos</div>
+    <div>Menor porcentaje de bateria: <span id="body_lblMenorBateria"></span> %</div>
+    <div>Total de calorias quemadas: <span id="body_lblCaloriasQuemadas"></span></div>
+  </section>
+
+  <section id="prestamo" hidden style="margin-top: 20px; border: 1px solid #ccc; padding: 15px; width: 300px;">
+    <h5>Procesar Préstamo</h5>
+    <div>
+      <label>Código de unidad:
+        <input type="text" id="prestamo_inCodigo" placeholder="Ej: B01">
+      </label>
+    </div>
+    <div>
+      <label>Minutos de uso:
+        <input type="number" id="prestamo_inMinutos" placeholder="Ej: 40">
+      </label>
+    </div>
+    <div>
+      <label>Tipo de vehículo:
+        <select id="prestamo_inTipo">
+          <option value="Bicicleta">Bicicleta</option>
+          <option value="Scooter">Scooter</option>
+        </select>
+      </label>
+    </div>
+    <div>
+      <label>Porcentaje de bateria:
+        <input type="number" id="prestamo_menorBateria">
+      </label>
+
+    </div>
+    <br>
+    <button id="prestamo_btCancelar">Cancelar</button>
+    <button id="prestamo_btAceptar">Aceptar</button>
+  </section>
+
+  <script type="module">
+    import cMovilidad from "./dist/controllers/cMovilidad.js";
+    import cPrestamo from "./dist/controllers/cPrestamo.js";
+    import vMovilidad from "./dist/views/vMovilidad.js";
+    import vPrestamo from "./dist/views/vPrestamo.js";
+
+    const vistaMovilidad = new vMovilidad();
+    const vistaPrestamo = new vPrestamo();
+
+    const controladorPrestamo = new cPrestamo(vistaPrestamo);
+    new cMovilidad(vistaMovilidad, controladorPrestamo);
+  </script>
+</body>
+
+</html>
