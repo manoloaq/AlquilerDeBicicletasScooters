@@ -1,0 +1,389 @@
+PLANTEAMIENTO DEL EJERCICIO
+
+6. ALQUILER DE BICICLETAS Y SCOOTERS ELÉCTRICOS
+
+En el módulo de movilidad urbana de un parque (clase mayor: MMovilidad) se procesan los préstamos de vehículos (clase menor base: MPrestamo), registrando el código de unidad y los minutos de uso. Se dispone de dos vehículos especializados: Bicicleta Mecánica (MBicicleta, con tarifa de $0.05 por minuto) y Scooter Eléctrico (MScooter, que cobra $1 fijo por desbloqueo más $0.10 por cada minuto de recorrido).
+
+Se pide determinar el costo de cada préstamo, el monto total cobrado y el promedio de minutos de uso entre todos los préstamos.
+
+Datos de entrada:
+• Unidad: B01, Minutos: 40, Tipo: Bicicleta
+• Unidad: S01, Minutos: 20, Tipo: Scooter
+• Unidad: B02, Minutos: 60, Tipo: Bicicleta
+• Unidad: S02, Minutos: 30, Tipo: Scooter
+
+La salida requerida presenta el siguiente formato:
+Unidad B01: $2
+Unidad S01: $3
+Unidad B02: $3
+Unidad S02: $4
+
+Monto total cobrado: $12
+Promedio de uso: 37.5 minutos
+
+----------------------------------------------------------------------
+REQUERIMIENTO POLIMÓRFICO ADICIONAL:
+6. ALQUILER DE BICICLETAS Y SCOOTERS ELÉCTRICOS
+
+Se solicita implementar el método polimórfico caloriasQuemadas() en la jerarquía de préstamos:
+• Clase base (MPrestamo): estima un gasto calórico base de 1.5 calorías por cada minuto de recorrido activo.
+• Bicicleta Mecánica (MBicicleta): cuadruplica las calorías base calculadas por el esfuerzo físico del pedaleo.
+• Scooter Eléctrico (MScooter): conserva las calorías base, pero si el recorrido supera los 25 minutos, suma un bono fijo de 15 calorías por postura prolongada.
+
+Actualización en MMovilidad: Reportar las calorías quemadas en cada préstamo y el total de calorías quemadas por todos los usuarios del parque.
+
+Salida esperada del nuevo requerimiento:
+Unidad B01 -> Calorías: 240 cal
+Unidad S01 -> Calorías: 30 cal
+Unidad B02 -> Calorías: 360 cal
+Unidad S02 -> Calorías: 60 cal
+
+Total de calorías quemadas: 690 cal
+
+
+ARCHIVO: src/interfaces/iMovilidad.ts
+export interface iReporteMovilidad {
+  codigo: string;
+  costo: number;
+  caloriasQuemadas: number;
+  montoTotal: number;
+  promedioMinutos: number;
+  totalCalorias: number;
+}
+
+export interface iMovilidad {
+  get codigo(): string;
+  get minutos(): number;
+  get tipo(): string;
+  onProcesar(callback: () => void): void;
+  reportar(datos: iReporteMovilidad): void;
+  limpiar(): void;
+}
+
+
+ARCHIVO: src/models/mPrestamo.ts
+export default class mPrestamo {
+  protected _codigo: string = "";
+  protected _minutos: number = 0;
+
+  constructor({ codigo, minutos }: { codigo: string; minutos: number }) {
+    this.codigo = codigo;
+    this.minutos = minutos;
+  }
+
+  set codigo(codigo: string) {
+    this._codigo = codigo.trim();
+  }
+
+  get codigo(): string {
+    return this._codigo;
+  }
+
+  set minutos(minutos: number) {
+    this._minutos = +minutos;
+  }
+
+  get minutos(): number {
+    return this._minutos;
+  }
+
+  // Método base polimórfico a ser sobrescrito por las subclases
+  costo(): number {
+    return 0;
+  }
+
+  // Gasto calórico base: 1.5 calorías por cada minuto de recorrido activo
+  caloriasQuemadas(): number {
+    return +(this._minutos * 1.5);
+  }
+}
+
+
+ARCHIVO: src/models/mScooter.ts
+import mPrestamo from "./mPrestamo.js";
+
+export default class mScooter extends mPrestamo {
+  constructor({ codigo, minutos }: { codigo: string; minutos: number }) {
+    super({ codigo, minutos });
+  }
+
+  // Tarifa Scooter Eléctrico: $1 fijo por desbloqueo más $0.10 por cada minuto de recorrido
+  override costo(): number {
+    return +(1 + this.minutos * 0.10).toFixed(2);
+  }
+
+  // Conserva las calorías base; si supera 25 minutos suma bono fijo de 15 calorías
+  override caloriasQuemadas(): number {
+    const base = super.caloriasQuemadas();
+    if (this.minutos > 25) {
+      return +(base + 15);
+    }
+    return +base;
+  }
+}
+
+
+ARCHIVO: src/models/mBicicleta.ts
+import mPrestamo from "./mPrestamo.js";
+
+export default class mBicicleta extends mPrestamo {
+  constructor({ codigo, minutos }: { codigo: string; minutos: number }) {
+    super({ codigo, minutos });
+  }
+
+  // Tarifa Bicicleta Mecánica: $0.05 por minuto
+  override costo(): number {
+    return +(this.minutos * 0.05).toFixed(2);
+  }
+
+  // Cuadruplica las calorías base calculadas por el esfuerzo físico del pedaleo
+  override caloriasQuemadas(): number {
+    return +(super.caloriasQuemadas() * 4);
+  }
+}
+
+
+ARCHIVO: src/models/mMovilidad.ts
+import mPrestamo from "./mPrestamo.js";
+import mBicicleta from "./mBicicleta.js";
+import mScooter from "./mScooter.js";
+
+export default class mMovilidad {
+  // Atributos de acumulación y conteo (Patrón S-A-M)
+  private acumMontoTotal: number = 0;
+  private acumMinutos: number = 0;
+  private contPrestamos: number = 0;
+  private acumTotalCalorias: number = 0;
+  private contBicicletas: number = 0;
+  private contScooters: number = 0;
+
+  constructor() {
+    this.acumMontoTotal = 0;
+    this.acumMinutos = 0;
+    this.contPrestamos = 0;
+    this.acumTotalCalorias = 0;
+    this.contBicicletas = 0;
+    this.contScooters = 0;
+  }
+
+  // Método procesador con enlace tardío (Late Binding) e inspección de tipo (instanceof)
+  procesarPrestamo(p: mPrestamo): void {
+    // Acumulación polimórfica (Late Binding / Enlace Tardío)
+    this.acumMontoTotal += p.costo();
+    this.acumMinutos += p.minutos;
+    this.contPrestamos++;
+    this.acumTotalCalorias += p.caloriasQuemadas();
+
+    // Discriminación de tipos por medio de instanceof
+    if (p instanceof mBicicleta) {
+      this.contBicicletas++;
+    } else if (p instanceof mScooter) {
+      this.contScooters++;
+    }
+  }
+
+  montoTotalCobrado(): number {
+    return +this.acumMontoTotal.toFixed(2);
+  }
+
+  promedioMinutos(): number {
+    if (this.contPrestamos > 0) {
+      return +(this.acumMinutos / this.contPrestamos).toFixed(2);
+    }
+    return 0;
+  }
+
+  totalCaloriasQuemadas(): number {
+    return this.acumTotalCalorias;
+  }
+
+  totalBicicletas(): number {
+    return this.contBicicletas;
+  }
+
+  totalScooters(): number {
+    return this.contScooters;
+  }
+
+  totalPrestamos(): number {
+    return this.contPrestamos;
+  }
+}
+
+
+ARCHIVO: src/views/vPrestamo.ts
+import { iMovilidad, iReporteMovilidad } from "../interfaces/iMovilidad.js";
+
+export default class vPrestamo implements iMovilidad {
+  private inCodigo: HTMLInputElement;
+  private inMinutos: HTMLInputElement;
+  private inTipo: HTMLSelectElement;
+  private btProcesar: HTMLButtonElement;
+  private secReporte: HTMLElement;
+  private lblMontoTotal: HTMLElement;
+  private lblPromedioMinutos: HTMLElement;
+  private lblTotalCalorias: HTMLElement;
+
+  constructor() {
+    this.inCodigo = document.getElementById("prestamo_inCodigo") as HTMLInputElement;
+    this.inMinutos = document.getElementById("prestamo_inMinutos") as HTMLInputElement;
+    this.inTipo = document.getElementById("prestamo_inTipo") as HTMLSelectElement;
+    this.btProcesar = document.getElementById("prestamo_btProcesar") as HTMLButtonElement;
+    this.secReporte = document.getElementById("prestamo_secReporte") as HTMLElement;
+    this.lblMontoTotal = document.getElementById("movilidad_lblMontoTotal") as HTMLElement;
+    this.lblPromedioMinutos = document.getElementById("movilidad_lblPromedioMinutos") as HTMLElement;
+    this.lblTotalCalorias = document.getElementById("movilidad_lblTotalCalorias") as HTMLElement;
+  }
+
+  get codigo(): string {
+    return this.inCodigo.value.trim();
+  }
+
+  get minutos(): number {
+    return this.inMinutos.value ? +this.inMinutos.value : 0;
+  }
+
+  get tipo(): string {
+    return this.inTipo.value;
+  }
+
+  onProcesar(callback: () => void): void {
+    this.btProcesar.onclick = callback;
+  }
+
+  reportar(datos: iReporteMovilidad): void {
+    const item = document.createElement("p");
+    item.textContent = `Unidad ${datos.codigo}: $${datos.costo} | Calorías: ${datos.caloriasQuemadas} cal`;
+    this.secReporte.appendChild(item);
+
+    this.lblMontoTotal.textContent = `${datos.montoTotal}`;
+    this.lblPromedioMinutos.textContent = `${datos.promedioMinutos}`;
+    this.lblTotalCalorias.textContent = `${datos.totalCalorias}`;
+  }
+
+  limpiar(): void {
+    this.inCodigo.value = "";
+    this.inMinutos.value = "";
+    this.inTipo.selectedIndex = 0;
+    this.inCodigo.focus();
+  }
+}
+
+
+ARCHIVO: src/controllers/cMovilidad.ts
+import mMovilidad from "../models/mMovilidad.js";
+import mPrestamo from "../models/mPrestamo.js";
+import mBicicleta from "../models/mBicicleta.js";
+import mScooter from "../models/mScooter.js";
+import { iMovilidad } from "../interfaces/iMovilidad.js";
+
+export default class cMovilidad {
+  private modelo: mMovilidad;
+  private vista: iMovilidad;
+
+  constructor(vista: iMovilidad) {
+    this.modelo = new mMovilidad();
+    this.vista = vista;
+    this.vista.onProcesar(() => this.procesarPrestamo());
+  }
+
+  private procesarPrestamo(): void {
+    const codigo = this.vista.codigo;
+    const minutos = this.vista.minutos;
+    const tipo = this.vista.tipo;
+
+    if (!codigo || minutos <= 0) {
+      alert("Por favor ingrese un código válido y una cantidad de minutos mayor a 0.");
+      return;
+    }
+
+    let prestamo: mPrestamo;
+
+    if (tipo === "Bicicleta") {
+      prestamo = new mBicicleta({ codigo, minutos });
+    } else {
+      prestamo = new mScooter({ codigo, minutos });
+    }
+
+    // Procesamiento en la clase mayor
+    this.modelo.procesarPrestamo(prestamo);
+
+    // Renderizado en la vista
+    this.vista.reportar({
+      codigo: prestamo.codigo,
+      costo: prestamo.costo(),
+      caloriasQuemadas: prestamo.caloriasQuemadas(),
+      montoTotal: this.modelo.montoTotalCobrado(),
+      promedioMinutos: this.modelo.promedioMinutos(),
+      totalCalorias: this.modelo.totalCaloriasQuemadas(),
+    });
+
+    this.vista.limpiar();
+  }
+}
+
+
+ARCHIVO: index.html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Módulo de Movilidad Urbana - Alquiler de Vehículos</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Módulo de Movilidad Urbana</h1>
+      <p>Registro y control de préstamos de bicicletas y scooters eléctricos</p>
+    </header>
+
+    <section aria-labelledby="form-title">
+      <h2 id="form-title">Registrar Préstamo</h2>
+      <form id="formPrestamo" onsubmit="return false;">
+        <div>
+          <label for="prestamo_inCodigo">Código de unidad:</label>
+          <input type="text" id="prestamo_inCodigo" placeholder="Ej: B01, S01" required />
+        </div>
+        <div>
+          <label for="prestamo_inMinutos">Minutos de uso:</label>
+          <input type="number" id="prestamo_inMinutos" placeholder="Ej: 40" min="1" required />
+        </div>
+        <div>
+          <label for="prestamo_inTipo">Tipo de vehículo:</label>
+          <select id="prestamo_inTipo" required>
+            <option value="Bicicleta">Bicicleta</option>
+            <option value="Scooter">Scooter</option>
+          </select>
+        </div>
+        <br />
+        <button type="button" id="prestamo_btProcesar">Procesar Préstamo</button>
+      </form>
+    </section>
+
+    <hr />
+
+    <section aria-labelledby="report-title">
+      <h2 id="report-title">Detalle de Préstamos</h2>
+      <div id="prestamo_secReporte"></div>
+    </section>
+
+    <hr />
+
+    <section aria-labelledby="summary-title">
+      <h2 id="summary-title">Estadísticas Globales</h2>
+      <p>Monto total cobrado: $<span id="movilidad_lblMontoTotal">0</span></p>
+      <p>Promedio de uso: <span id="movilidad_lblPromedioMinutos">0</span> minutos</p>
+      <p>Total de calorías quemadas: <span id="movilidad_lblTotalCalorias">0</span> cal</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import vPrestamo from "./dist/views/vPrestamo.js";
+    import cMovilidad from "./dist/controllers/cMovilidad.js";
+
+    const vista = new vPrestamo();
+    new cMovilidad(vista);
+  </script>
+</body>
+</html>
